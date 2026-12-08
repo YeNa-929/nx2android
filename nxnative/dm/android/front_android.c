@@ -397,6 +397,20 @@ static uint64_t key_bit(int32_t k) {   // Nintendo layout by position: the botto
     case AKEYCODE_BUTTON_A: return DM_BTN_B; case AKEYCODE_BUTTON_B: return DM_BTN_A; case AKEYCODE_BUTTON_X: return DM_BTN_Y; case AKEYCODE_BUTTON_Y: return DM_BTN_X;
     case AKEYCODE_BUTTON_L1: return DM_BTN_L; case AKEYCODE_BUTTON_R1: return DM_BTN_R; case AKEYCODE_BUTTON_L2: return DM_BTN_ZL; case AKEYCODE_BUTTON_R2: return DM_BTN_ZR;
     case AKEYCODE_BUTTON_THUMBL: return DM_BTN_LS; case AKEYCODE_BUTTON_THUMBR: return DM_BTN_RS; case AKEYCODE_BUTTON_START: return DM_BTN_PLUS; case AKEYCODE_BUTTON_SELECT: return DM_BTN_MINUS;
+    // Generic USB HID arcade encoders may expose numbered buttons instead of named gamepad keys.
+    // Default layout follows the physical face-button positions; wiring varies by encoder.
+    case AKEYCODE_BUTTON_1: return pad_labels() ? DM_BTN_A : DM_BTN_B;
+    case AKEYCODE_BUTTON_2: return pad_labels() ? DM_BTN_B : DM_BTN_A;
+    case AKEYCODE_BUTTON_3: return pad_labels() ? DM_BTN_X : DM_BTN_Y;
+    case AKEYCODE_BUTTON_4: return pad_labels() ? DM_BTN_Y : DM_BTN_X;
+    case AKEYCODE_BUTTON_5: return DM_BTN_L;
+    case AKEYCODE_BUTTON_6: return DM_BTN_R;
+    case AKEYCODE_BUTTON_7: return DM_BTN_ZL;
+    case AKEYCODE_BUTTON_8: return DM_BTN_ZR;
+    case AKEYCODE_BUTTON_9: return DM_BTN_MINUS;
+    case AKEYCODE_BUTTON_10: return DM_BTN_PLUS;
+    case AKEYCODE_BUTTON_11: return DM_BTN_LS;
+    case AKEYCODE_BUTTON_12: return DM_BTN_RS;
     case AKEYCODE_DPAD_UP: return DM_BTN_UP; case AKEYCODE_DPAD_DOWN: return DM_BTN_DOWN; case AKEYCODE_DPAD_LEFT: return DM_BTN_LEFT; case AKEYCODE_DPAD_RIGHT: return DM_BTN_RIGHT;
     default: return 0;
     }
@@ -1391,6 +1405,13 @@ static int handle_event(AInputEvent *e) {
             AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_LTRIGGER, 0), AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_RTRIGGER, 0),
             AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_HAT_X, 0), AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_HAT_Y, 0),
         };
+        // Optional arcade mode: mirror digital X/Y stick directions to the Switch d-pad.
+        // Leave analog controllers unchanged by default.
+        const char *arcade_dpad = getenv("DM_ARCADE_DPAD");
+        if (arcade_dpad && atoi(arcade_dpad)) {
+            if (fabsf(axes[6]) <= 0.5f) axes[6] = axes[0] > 0.5f ? 1.0f : axes[0] < -0.5f ? -1.0f : 0.0f;
+            if (fabsf(axes[7]) <= 0.5f) axes[7] = axes[1] > 0.5f ? 1.0f : axes[1] < -0.5f ? -1.0f : 0.0f;
+        }
         if (axes[4] == 0) axes[4] = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_BRAKE, 0);
         if (axes[5] == 0) axes[5] = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_GAS, 0);
         // Idle reports still release game inputs, but only a mapped axis outside its dead zone takes over from touch, or takes a player.
